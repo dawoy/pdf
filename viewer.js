@@ -11,18 +11,81 @@ let currentRotation = 0;
 let annotations = [];
 let selectedAnnotationTool = 'highlight';
 let selectedColor = '#FFD700';
+let isLocalFile = false;
+let localFileName = '';
 
-// 从URL获取PDF文件
+// 从URL获取参数
 const params = new URLSearchParams(window.location.search);
+const mode = params.get('mode');
 const pdfFile = params.get('file');
 
-if (!pdfFile) {
-    document.getElementById('loading').innerHTML = '<div class="error">❌ 错误：未指定PDF文件</div>';
-} else {
+if (mode === 'local') {
+    // 本地文件模式
+    isLocalFile = true;
+    loadLocalPDF();
+} else if (pdfFile) {
+    // 网络文件模式
     loadPDF(pdfFile);
+} else {
+    document.getElementById('loading').innerHTML = '<div class="error">❌ 错误：未指定PDF文件</div>';
 }
 
-// 加载PDF
+// 加载本地PDF
+function loadLocalPDF() {
+    chrome.storage.local.get(['currentPdfData', 'currentPdfName'], (result) => {
+        if (result.currentPdfData && result.currentPdfName) {
+            localFileName = result.currentPdfName;
+            try {
+                // 将 Base64 转换回 Uint8Array
+                const binaryString = atob(result.currentPdfData);
+                const bytes = new Uint8Array(binaryString.length);
+                for (let i = 0; i < binaryString.length; i++) {
+                    bytes[i] = binaryString.charCodeAt(i);
+                }
+                
+                // 从 Uint8Array 加载PDF
+                loadPDFFromBytes(bytes.buffer);
+                
+            } catch (error) {
+                console.error('本地PDF加载失败:', error);
+                document.getElementById('loading').innerHTML = `<div class="error">❌ 错误：无法加载本地PDF<br/>${error.message}</div>`;
+            }
+        } else {
+            document.getElementById('loading').innerHTML = '<div class="error">❌ 错误：PDF数据不存在，请重新选择文件</div>';
+        }
+    });
+}
+
+// 从二进制数据加载PDF
+async function loadPDFFromBytes(arrayBuffer) {
+    try {
+        pdfDoc = await pdfjsLib.getDocument({ data: new Uint8Array(arrayBuffer) }).promise;
+        totalPages = pdfDoc.numPages;
+        
+        // 更新页面计数器
+        document.getElementById('pageCounter').textContent = `/ ${totalPages}`;
+        
+        // 渲染第一页
+        await renderPage(1);
+        
+        // 移除加载指示器
+        document.getElementById('loading').remove();
+        
+        // 加载缩略图
+        loadThumbnails();
+        
+        // 保存到最近打开文件
+        if (isLocalFile) {
+            saveToRecentFilesLocal();
+        }
+        
+    } catch (error) {
+        console.error('PDF加载失败:', error);
+        document.getElementById('loading').innerHTML = `<div class="error">❌ 错误：无法加载PDF<br/>${error.message}</div>`;
+    }
+}
+
+// 加载网络PDF
 async function loadPDF(url) {
     try {
         pdfDoc = await pdfjsLib.getDocument(url).promise;
@@ -143,7 +206,30 @@ async function loadThumbnails() {
     }
 }
 
-// 保存到最近打开文件
+// 保存本地文件到最近打开
+function saveToRecentFilesLocal() {
+    chrome.storage.local.get(['recentFiles'], (result) => {
+        const recentFiles = result.recentFiles || [];
+        
+        // 移除重复项
+        const filtered = recentFiles.filter(f => !f.url.startsWith('local:') || f.name !== localFileName);
+        
+        // 添加到开头
+        filtered.unshift({
+            url: 'local:' + localFileName,
+            name: localFileName,
+            time: new Date().getTime(),
+            isLocal: true
+        });
+        
+        // 只保留最近10个
+        filtered.splice(10);
+        
+        chrome.storage.local.set({ recentFiles: filtered });
+    });
+}
+
+// 保存网络文件到最近打开
 function saveToRecentFiles(url) {
     const fileName = url.split('/').pop().split('?')[0] || 'PDF文档';
     
@@ -157,7 +243,8 @@ function saveToRecentFiles(url) {
         filtered.unshift({
             url: url,
             name: fileName,
-            time: new Date().toISOString()
+            time: new Date().toISOString(),
+            isLocal: false
         });
         
         // 只保留最近10个
@@ -224,14 +311,16 @@ document.getElementById('printBtn').addEventListener('click', () => {
 
 // 下载
 document.getElementById('downloadBtn').addEventListener('click', () => {
-    if (pdfFile && pdfFile.startsWith('http')) {
+    if (isLocalFile) {
+        alert('本地文件已在您的计算机上，无需下载');
+    } else if (pdfFile && !pdfFile.startsWith('blob:')) {
         const fileName = pdfFile.split('/').pop().split('?')[0] || 'document.pdf';
         chrome.downloads.download({
             url: pdfFile,
             filename: fileName
         });
     } else {
-        alert('无法下载本地文件');
+        alert('无法下载此文件');
     }
 });
 

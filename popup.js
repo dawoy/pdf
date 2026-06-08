@@ -32,9 +32,64 @@ document.getElementById('openPdfBtn').addEventListener('click', () => {
     input.addEventListener('change', (e) => {
         const file = e.target.files[0];
         if (file) {
-            const url = URL.createObjectURL(file);
-            const viewerUrl = chrome.runtime.getURL('viewer.html') + '?file=' + encodeURIComponent(url);
-            chrome.tabs.create({ url: viewerUrl });
+            // 使用 FileReader 读取文件为 ArrayBuffer
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                try {
+                    // 将 ArrayBuffer 转换为 Uint8Array
+                    const arrayBuffer = event.target.result;
+                    const uint8Array = new Uint8Array(arrayBuffer);
+                    
+                    // 转换为 Base64 字符串
+                    let binaryString = '';
+                    for (let i = 0; i < uint8Array.byteLength; i++) {
+                        binaryString += String.fromCharCode(uint8Array[i]);
+                    }
+                    const base64Data = btoa(binaryString);
+                    
+                    // 保存文件数据和元信息到 Chrome 存储
+                    chrome.storage.local.set({
+                        currentPdfData: base64Data,
+                        currentPdfName: file.name,
+                        currentPdfSize: file.size,
+                        currentPdfTime: new Date().toISOString()
+                    }, () => {
+                        // 打开查看器，使用 local 模式
+                        const viewerUrl = chrome.runtime.getURL('viewer.html') + '?mode=local';
+                        chrome.tabs.create({ url: viewerUrl });
+                        
+                        // 添加到最近打开文件列表
+                        chrome.storage.local.get(['recentFiles'], (result) => {
+                            const recentFiles = result.recentFiles || [];
+                            
+                            // 移除重复项
+                            const filtered = recentFiles.filter(f => !f.url.startsWith('local:') || f.name !== file.name);
+                            
+                            // 添加到开头
+                            filtered.unshift({
+                                name: file.name,
+                                url: 'local:' + file.name,
+                                time: new Date().getTime(),
+                                isLocal: true
+                            });
+                            
+                            // 只保留最近10个
+                            filtered.splice(10);
+                            chrome.storage.local.set({ recentFiles: filtered });
+                        });
+                    });
+                } catch (error) {
+                    console.error('文件读取失败:', error);
+                    alert('文件读取失败，请检查文件格式');
+                }
+            };
+            
+            reader.onerror = (error) => {
+                console.error('FileReader 错误:', error);
+                alert('无法读取文件');
+            };
+            
+            reader.readAsArrayBuffer(file);
         }
     });
     input.click();
@@ -126,7 +181,7 @@ function openToolModal(tool) {
         merge: {
             title: '合并PDF',
             content: `
-                <h2>合并多个PDF文件</h2>
+                <h2>合并多个PDF���件</h2>
                 <p style="color: #666; margin: 10px 0;">选择要合并的PDF文件（顺序很重要）</p>
                 <div id="mergeFiles" style="border: 2px dashed #ccc; padding: 20px; text-align: center; border-radius: 4px; margin: 15px 0; cursor: pointer; transition: all 0.3s;">
                     <p>拖拽文件到这里或点击选择</p>
@@ -298,7 +353,7 @@ function loadRecentFiles() {
             const time = new Date(file.time);
             const timeStr = time.toLocaleDateString() + ' ' + time.toLocaleTimeString();
             html += `
-                <div class="recent-item" onclick="openRecentFile('${file.url}')">
+                <div class="recent-item" onclick="openRecentFile('${file.url}', ${file.isLocal || false})">
                     <span class="recent-item-name">📄 ${file.name}</span>
                     <span class="recent-item-time">${timeStr}</span>
                 </div>
@@ -311,7 +366,14 @@ function loadRecentFiles() {
 
 loadRecentFiles();
 
-window.openRecentFile = function(url) {
-    const viewerUrl = chrome.runtime.getURL('viewer.html') + '?file=' + encodeURIComponent(url);
-    chrome.tabs.create({ url: viewerUrl });
+window.openRecentFile = function(url, isLocal) {
+    if (isLocal) {
+        // 本地文件，使用 local 模式
+        const viewerUrl = chrome.runtime.getURL('viewer.html') + '?mode=local&file=' + encodeURIComponent(url.replace('local:', ''));
+        chrome.tabs.create({ url: viewerUrl });
+    } else {
+        // 网络文件
+        const viewerUrl = chrome.runtime.getURL('viewer.html') + '?file=' + encodeURIComponent(url);
+        chrome.tabs.create({ url: viewerUrl });
+    }
 };
