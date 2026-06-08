@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF Pro</title>
+    <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+    <div class="popup-container">
+        <header class="popup-header">
+            <h1>📄 PDF Pro</h1>
+            <p class="tagline">专业PDF阅读和编辑工具</p>
+        </header>
+
+        <nav class="popup-nav">
+            <button class="nav-btn active" data-tab="viewer">查看器</button>
+            <button class="nav-btn" data-tab="tools">工具</button>
+            <button class="nav-btn" data-tab="settings">设置</button>
+        </nav>
+
+        <!-- 查看器标签 -->
+        <div class="tab-content active" id="viewer-tab">
+            <div class="viewer-actions">
+                <button id="openPdfBtn" class="action-btn" title="打开本地PDF">
+                    <span>📂</span> 打开文件
+                </button>
+                <button id="downloadPdfBtn" class="action-btn" title="下载当前页面中的PDF">
+                    <span>⬇️</span> 下载PDF
+                </button>
+            </div>
+            <div id="recentFiles" class="recent-files"></div>
+        </div>
+
+        <!-- 工具标签 -->
+        <div class="tab-content" id="tools-tab">
+            <div class="tools-grid">
+                <div class="tool-item" data-tool="merge">
+                    <span class="tool-icon">🔗</span>
+                    <h3>合并PDF</h3>
+                    <p>将多个PDF合并为一个</p>
+                </div>
+                <div class="tool-item" data-tool="split">
+                    <span class="tool-icon">✂️</span>
+                    <h3>拆分PDF</h3>
+                    <p>按页提取或删除页面</p>
+                </div>
+                <div class="tool-item" data-tool="convert">
+                    <span class="tool-icon">🔄</span>
+                    <h3>格式转换</h3>
+                    <p>PDF ↔ Word/Excel/PPT/JPG</p>
+                </div>
+                <div class="tool-item" data-tool="compress">
+                    <span class="tool-icon">📦</span>
+                    <h3>压缩PDF</h3>
+                    <p>减小文件大小</p>
+                </div>
+                <div class="tool-item" data-tool="extract">
+                    <span class="tool-icon">📋</span>
+                    <h3>提取内容</h3>
+                    <p>提取文本、图片、表格</p>
+                </div>
+                <div class="tool-item" data-tool="protect">
+                    <span class="tool-icon">🔐</span>
+                    <h3>PDF保护</h3>
+                    <p>添加密码、加密或去密</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 设置标签 -->
+        <div class="tab-content" id="settings-tab">
+            <div class="settings-group">
+                <h3>阅读体验</h3>
+                <div class="setting-item">
+                    <label for="defaultZoom">默认缩放级别</label>
+                    <select id="defaultZoom">
+                        <option value="auto">自动调整</option>
+                        <option value="75">75%</option>
+                        <option value="100">100%</option>
+                        <option value="125">125%</option>
+                        <option value="150">150%</option>
+                    </select>
+                </div>
+                <div class="setting-item">
+                    <label for="pageMode">默认页面模式</label>
+                    <select id="pageMode">
+                        <option value="single">单页</option>
+                        <option value="double">双页</option>
+                        <option value="scroll">连续滚动</option>
+                    </select>
+                </div>
+                <div class="setting-item checkbox">
+                    <input type="checkbox" id="darkMode" />
+                    <label for="darkMode">深色模式</label>
+                </div>
+            </div>
+            <div class="settings-group">
+                <h3>下载设置</h3>
+                <div class="setting-item">
+                    <label for="downloadPath">下载位置</label>
+                    <button id="selectDownloadPath" class="setting-btn">选择文件夹</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 工具模态框 -->
+    <div id="toolModal" class="modal hidden">
+        <div class="modal-content">
+            <button class="modal-close">&times;</button>
+            <div id="toolModalBody"></div>
+        </div>
+    </div>
+
+    <script src="popup.js"></script>
+</body>
+</html>
